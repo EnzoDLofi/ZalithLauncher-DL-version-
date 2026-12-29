@@ -26,15 +26,69 @@ class SortStrings {
          */
         @JvmStatic
         fun compareClassVersions(thisName: String, otherName: String): Int {
-            val parts1 = thisName.split('.').map { it.toIntOrNull() ?: 0 }
-            val parts2 = otherName.split('.').map { it.toIntOrNull() ?: 0 }
-            val maxLength = maxOf(parts1.size, parts2.size)
-            for (i in 0 until maxLength) {
-                val p1 = parts1.getOrElse(i) { 0 }
-                val p2 = parts2.getOrElse(i) { 0 }
-                if (p1 != p2) return p1.compareTo(p2)
+            var firstStart = 0
+            var secondStart = 0
+            var firstHasPart = true
+            var secondHasPart = true
+
+            while (firstHasPart || secondHasPart) {
+                val firstEnd = if (firstHasPart) {
+                    thisName.indexOf('.', firstStart).let { if (it == -1) thisName.length else it }
+                } else {
+                    firstStart
+                }
+                val secondEnd = if (secondHasPart) {
+                    otherName.indexOf('.', secondStart).let { if (it == -1) otherName.length else it }
+                } else {
+                    secondStart
+                }
+
+                val firstPart = if (firstHasPart) {
+                    parseVersionPart(thisName, firstStart, firstEnd)
+                } else {
+                    0
+                }
+                val secondPart = if (secondHasPart) {
+                    parseVersionPart(otherName, secondStart, secondEnd)
+                } else {
+                    0
+                }
+
+                if (firstPart != secondPart) return firstPart.compareTo(secondPart)
+
+                firstHasPart = firstHasPart && firstEnd < thisName.length
+                secondHasPart = secondHasPart && secondEnd < otherName.length
+                firstStart = firstEnd + 1
+                secondStart = secondEnd + 1
             }
+
             return 0
+        }
+
+        private fun parseVersionPart(value: String, start: Int, end: Int): Int {
+            if (start >= end) return 0
+
+            var index = start
+            val negative = value[index] == '-'
+            if (negative || value[index] == '+') index++
+            if (index >= end) return 0
+
+            val limit = if (negative) Int.MIN_VALUE else -Int.MAX_VALUE
+            val multiplyLimit = limit / 10
+            var result = 0
+
+            while (index < end) {
+                val digit = value[index].digitToIntOrNull() ?: return 0
+                if (result < multiplyLimit) return 0
+
+                result *= 10
+                if (result < limit + digit) return 0
+
+                result -= digit
+                index++
+            }
+
+            return if (negative) result else -result
         }
     }
 }
