@@ -89,9 +89,8 @@ object BackgroundManager {
     }
 
     fun getBackgroundImage(backgroundType: BackgroundType): File? {
-        if (!hasBackgroundImage(backgroundType)) return null
-
-        val pngName = properties[backgroundType.name] as String
+        val pngName = properties[backgroundType.name] as String?
+        if (pngName == null || pngName == NULL) return null
 
         val backgroundImage = File(PathManager.DIR_BACKGROUND, pngName)
         if (!backgroundImage.exists() || !isImage(backgroundImage)) return null

@@ -132,19 +132,17 @@ class FileTools {
                 return null
             }
 
-            val fileList: List<File> = listOf(*files)
-            fileList.sortedWith(Comparator.comparingLong { obj: File -> obj.lastModified() }
-                .reversed())
+            val latestFile = files.maxByOrNull { it.lastModified() } ?: return null
 
             if (modifyTime > 0) {
                 val difference =
-                    (ZHTools.getCurrentTimeMillis() - fileList[0].lastModified()) / 1000 //转换为秒
+                    (ZHTools.getCurrentTimeMillis() - latestFile.lastModified()) / 1000 //转换为秒
                 if (difference >= modifyTime) {
                     return null
                 }
             }
 
-            return fileList[0]
+            return latestFile
         }
 
         @JvmStatic
