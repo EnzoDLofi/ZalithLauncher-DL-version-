@@ -25,6 +25,14 @@ import kotlin.jvm.Throws
 
 class ModParser {
     companion object {
+        private val targetFiles = setOf(
+            "fabric.mod.json",
+            "quilt.mod.json",
+            "META-INF/neoforge.mods.toml",
+            "META-INF/mods.toml",
+            "mcmod.info"
+        )
+
         /**
          * 获取当前版本的所有模组的模组信息
          */
@@ -125,14 +133,6 @@ class ModParser {
     }
 
     private fun locateModDescriptor(jarStream: JarInputStream): java.util.jar.JarEntry? {
-        val targetFiles = setOf(
-            "fabric.mod.json",
-            "quilt.mod.json",
-            "META-INF/neoforge.mods.toml",
-            "META-INF/mods.toml",
-            "mcmod.info"
-        )
-
         return generateSequence { jarStream.nextJarEntry }
             .firstOrNull { it.name in targetFiles }
     }
