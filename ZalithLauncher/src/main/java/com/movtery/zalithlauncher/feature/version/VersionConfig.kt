@@ -188,12 +188,18 @@ class VersionConfig(private var versionPath: File) : Parcelable {
                 }
                 //读取此文件的内容，并解析为VersionConfig
                 val configString = Tools.read(configFile)
-                val configJson = JsonParser.parseString(configString).asJsonObject
-                val config = Tools.GLOBAL_GSON.fromJson(configJson, VersionConfig::class.java)
+                var configJson: com.google.gson.JsonObject? = null
+                val config = runCatching {
+                    JsonParser.parseString(configString).asJsonObject.also { configJson = it }
+                        .let { Tools.GLOBAL_GSON.fromJson(it, VersionConfig::class.java) }
+                }.getOrElse {
+                    configJson = null
+                    Tools.GLOBAL_GSON.fromJson(configString, VersionConfig::class.java)
+                }
                 runCatching {
-                    if (configJson.has("isolation")) {
+                    if (configJson?.has("isolation") == true) {
                         config.setIsolationType(
-                            if (configJson.get("isolation").asBoolean) IsolationType.ENABLE
+                            if (configJson!!.get("isolation").asBoolean) IsolationType.ENABLE
                             else IsolationType.DISABLE
                         )
                     }
