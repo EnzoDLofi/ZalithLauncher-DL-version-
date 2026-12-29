@@ -145,6 +145,7 @@ object VersionsManager {
                         "Info: ${it.getVersionInfo()?.getInfoString()}")
             }
         }
+        return null
     }
 
     /**
