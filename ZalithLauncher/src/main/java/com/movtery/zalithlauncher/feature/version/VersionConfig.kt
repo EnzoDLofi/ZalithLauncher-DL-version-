@@ -190,12 +190,14 @@ class VersionConfig(private var versionPath: File) : Parcelable {
                 val configString = Tools.read(configFile)
                 val configJson = JsonParser.parseString(configString).asJsonObject
                 val config = Tools.GLOBAL_GSON.fromJson(configJson, VersionConfig::class.java)
-                if (configJson.has("isolation")) {
-                    config.setIsolationType(
-                        if (configJson.get("isolation").asBoolean) IsolationType.ENABLE
-                        else IsolationType.DISABLE
-                    )
-                }
+                runCatching {
+                    if (configJson.has("isolation")) {
+                        config.setIsolationType(
+                            if (configJson.get("isolation").asBoolean) IsolationType.ENABLE
+                            else IsolationType.DISABLE
+                        )
+                    }
+                }.onFailure { Logging.e("Refresh Versions", "Failed to parse the version isolation field of the old version.", it) }
                 config.setVersionPath(versionPath)
                 config
             }.getOrElse { e ->
