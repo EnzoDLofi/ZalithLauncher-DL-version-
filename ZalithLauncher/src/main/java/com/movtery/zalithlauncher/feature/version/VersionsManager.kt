@@ -89,16 +89,17 @@ object VersionsManager {
         versions.clear()
 
         val versionsHome: String = ProfilePathHome.getVersionsHome()
+        val versionSortKeys = mutableMapOf<Version, String>()
         File(versionsHome).listFiles()?.forEach { versionFile ->
             runCatching {
-                processVersionFile(versionsHome, versionFile, refreshVersionInfo)
+                processVersionFile(versionsHome, versionFile, refreshVersionInfo, versionSortKeys)
             }
         }
 
         versions.sortWith { o1, o2 ->
             var sort = -SortStrings.compareClassVersions(
-                o1.getVersionInfo()?.minecraftVersion ?: o1.getVersionName(),
-                o2.getVersionInfo()?.minecraftVersion ?: o2.getVersionName()
+                versionSortKeys[o1] ?: o1.getVersionName(),
+                versionSortKeys[o2] ?: o2.getVersionName()
             )
             if (sort == 0) sort = SortStrings.compareChar(o1.getVersionName(), o2.getVersionName())
             sort
@@ -111,7 +112,12 @@ object VersionsManager {
         isRefreshing = false
     }
 
-    private fun processVersionFile(versionsHome: String, versionFile: File, refreshVersionInfo: Boolean) {
+    private fun processVersionFile(
+        versionsHome: String,
+        versionFile: File,
+        refreshVersionInfo: Boolean,
+        versionSortKeys: MutableMap<Version, String>
+    ) {
         if (versionFile.exists() && versionFile.isDirectory) {
             var isVersion = false
 
@@ -136,9 +142,11 @@ object VersionsManager {
             )
             versions.add(version)
 
+            val versionInfo = version.getVersionInfo()
+            versionSortKeys[version] = versionInfo?.minecraftVersion ?: version.getVersionName()
             Logging.i("VersionsManager", "Identified and added version: ${version.getVersionName()}, " +
                     "Path: (${version.getVersionPath()}), " +
-                    "Info: ${version.getVersionInfo()?.getInfoString()}")
+                    "Info: ${versionInfo?.getInfoString()}")
         }
     }
 
