@@ -86,23 +86,28 @@ object VersionsManager {
         isRefreshing = true
         EventBus.getDefault().post(RefreshVersionsEvent(START))
 
-        versions.clear()
-
+        val refreshedVersions = ArrayList<Version>()
         val versionsHome: String = ProfilePathHome.getVersionsHome()
         File(versionsHome).listFiles()?.forEach { versionFile ->
             runCatching {
-                processVersionFile(versionsHome, versionFile, refreshVersionInfo)
+                processVersionFile(versionsHome, versionFile, refreshVersionInfo)?.let(refreshedVersions::add)
             }
         }
 
-        versions.sortWith { o1, o2 ->
+        val versionSortKeys = refreshedVersions.associateWith { version ->
+            version.getVersionInfo()?.minecraftVersion ?: version.getVersionName()
+        }
+        refreshedVersions.sortWith { o1, o2 ->
             var sort = -SortStrings.compareClassVersions(
-                o1.getVersionInfo()?.minecraftVersion ?: o1.getVersionName(),
-                o2.getVersionInfo()?.minecraftVersion ?: o2.getVersionName()
+                versionSortKeys.getValue(o1),
+                versionSortKeys.getValue(o2)
             )
             if (sort == 0) sort = SortStrings.compareChar(o1.getVersionName(), o2.getVersionName())
             sort
         }
+
+        versions.clear()
+        versions.addAll(refreshedVersions)
 
         currentGameInfo = CurrentGameInfo.refreshCurrentInfo()
 
@@ -111,7 +116,7 @@ object VersionsManager {
         isRefreshing = false
     }
 
-    private fun processVersionFile(versionsHome: String, versionFile: File, refreshVersionInfo: Boolean) {
+    private fun processVersionFile(versionsHome: String, versionFile: File, refreshVersionInfo: Boolean): Version? {
         if (versionFile.exists() && versionFile.isDirectory) {
             var isVersion = false
 
@@ -134,7 +139,7 @@ object VersionsManager {
                 versionConfig,
                 isVersion
             )
-            versions.add(version)
+            return version
 
             Logging.i("VersionsManager", "Identified and added version: ${version.getVersionName()}, " +
                     "Path: (${version.getVersionPath()}), " +

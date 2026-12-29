@@ -188,17 +188,14 @@ class VersionConfig(private var versionPath: File) : Parcelable {
                 }
                 //读取此文件的内容，并解析为VersionConfig
                 val configString = Tools.read(configFile)
-                val config = Tools.GLOBAL_GSON.fromJson(configString, VersionConfig::class.java)
-                runCatching {
-                    JsonParser.parseString(configString).asJsonObject.apply {
-                        if (has("isolation")) {
-                            config.setIsolationType(
-                                if (get("isolation").asBoolean) IsolationType.ENABLE
-                                else IsolationType.DISABLE
-                            )
-                        }
-                    }
-                }.onFailure { Logging.e("Refresh Versions", "Failed to parse the version isolation field of the old version.", it) }
+                val configJson = JsonParser.parseString(configString).asJsonObject
+                val config = Tools.GLOBAL_GSON.fromJson(configJson, VersionConfig::class.java)
+                if (configJson.has("isolation")) {
+                    config.setIsolationType(
+                        if (configJson.get("isolation").asBoolean) IsolationType.ENABLE
+                        else IsolationType.DISABLE
+                    )
+                }
                 config.setVersionPath(versionPath)
                 config
             }.getOrElse { e ->
