@@ -89,14 +89,21 @@ object VersionsManager {
         versions.clear()
 
         val versionsHome: String = ProfilePathHome.getVersionsHome()
+        val discoveredVersions = ArrayList<Version>()
         val versionSortKeys = mutableMapOf<Version, String>()
         File(versionsHome).listFiles()?.forEach { versionFile ->
             runCatching {
-                processVersionFile(versionsHome, versionFile, refreshVersionInfo, versionSortKeys)
+                processVersionFile(
+                    versionsHome,
+                    versionFile,
+                    refreshVersionInfo,
+                    discoveredVersions,
+                    versionSortKeys
+                )
             }
         }
 
-        versions.sortWith { o1, o2 ->
+        discoveredVersions.sortWith { o1, o2 ->
             var sort = -SortStrings.compareClassVersions(
                 versionSortKeys[o1] ?: o1.getVersionName(),
                 versionSortKeys[o2] ?: o2.getVersionName()
@@ -104,6 +111,7 @@ object VersionsManager {
             if (sort == 0) sort = SortStrings.compareChar(o1.getVersionName(), o2.getVersionName())
             sort
         }
+        versions.addAll(discoveredVersions)
 
         currentGameInfo = CurrentGameInfo.refreshCurrentInfo()
 
@@ -116,6 +124,7 @@ object VersionsManager {
         versionsHome: String,
         versionFile: File,
         refreshVersionInfo: Boolean,
+        discoveredVersions: MutableList<Version>,
         versionSortKeys: MutableMap<Version, String>
     ) {
         if (versionFile.exists() && versionFile.isDirectory) {
@@ -140,7 +149,7 @@ object VersionsManager {
                 versionConfig,
                 isVersion
             )
-            versions.add(version)
+            discoveredVersions.add(version)
 
             val versionInfo = version.getVersionInfo()
             versionSortKeys[version] = versionInfo?.minecraftVersion ?: version.getVersionName()
