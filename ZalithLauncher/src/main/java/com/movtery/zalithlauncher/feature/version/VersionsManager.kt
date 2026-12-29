@@ -139,7 +139,7 @@ object VersionsManager {
                 versionConfig,
                 isVersion
             )
-            version.also {
+            return version.also {
                 Logging.i("VersionsManager", "Identified and added version: ${it.getVersionName()}, " +
                         "Path: (${it.getVersionPath()}), " +
                         "Info: ${it.getVersionInfo()?.getInfoString()}")
