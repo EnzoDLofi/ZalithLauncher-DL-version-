@@ -1,7 +1,5 @@
 package com.movtery.zalithlauncher.utils.stringutils
 
-import kotlin.math.min
-
 class SortStrings {
     companion object {
         @JvmStatic
@@ -10,7 +8,7 @@ class SortStrings {
             val secondLength = otherName.length
 
             //遍历两个字符串的字符
-            for (i in 0 until min(firstLength.toDouble(), secondLength.toDouble()).toInt()) {
+            for (i in 0 until minOf(firstLength, secondLength)) {
                 val firstChar = thisName[i].lowercaseChar()
                 val secondChar = otherName[i].lowercaseChar()
 
