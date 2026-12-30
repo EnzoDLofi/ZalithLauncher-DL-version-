@@ -9,10 +9,11 @@ import com.movtery.zalithlauncher.utils.path.UrlManager;
 import net.kdt.pojavlaunch.Tools;
 
 import java.io.BufferedInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.InterruptedIOException;
+import java.io.Reader;
 import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.net.HttpURLConnection;
@@ -59,29 +60,100 @@ public class ApiHandler {
     }
 
     public static String getRaw(Map<String, String> headers, String url) {
-        Logging.d("ApiHandler", url);
         HttpURLConnection conn = null;
         try {
-            conn = UrlManager.createHttpConnection(new URL(url));
-            addHeaders(conn, headers);
-            InputStream inputStream = new BufferedInputStream(conn.getInputStream());
-            String data = Tools.read(inputStream);
+            URL requestUrl = new URL(url);
+            Logging.d("ApiHandler", requestUrl.getProtocol() + "://" + requestUrl.getAuthority() + requestUrl.getPath());
 
-            inputStream.close();
-            conn.disconnect();
-            return data;
-        } catch (FileNotFoundException e) {
-            Logging.d("ApiHandler", "File Not Found! " + Tools.printToString(e));
-            return null;
-        } catch(InterruptedIOException e) {
-            Logging.d("ApiHandler", "The connection has been interrupted, or has been canceled.\n" + Tools.printToString(e));
+            conn = UrlManager.createHttpConnection(requestUrl);
+            addHeaders(conn, headers);
+
+            int statusCode = conn.getResponseCode();
+            InputStream responseStream = statusCode >= HttpURLConnection.HTTP_OK
+                    && statusCode < HttpURLConnection.HTTP_MULT_CHOICE
+                    ? conn.getInputStream()
+                    : conn.getErrorStream();
+
+            if (statusCode < HttpURLConnection.HTTP_OK
+                    || statusCode >= HttpURLConnection.HTTP_MULT_CHOICE) {
+                String responseBody = "";
+                IOException bodyReadException = null;
+                if (responseStream != null) {
+                    try (Reader reader = new InputStreamReader(responseStream, StandardCharsets.UTF_8)) {
+                        char[] buffer = new char[1000];
+                        int totalRead = 0;
+                        int count;
+                        while (totalRead < buffer.length
+                                && (count = reader.read(buffer, totalRead, buffer.length - totalRead)) != -1) {
+                            totalRead += count;
+                        }
+                        responseBody = new String(buffer, 0, totalRead);
+                    } catch (IOException e) {
+                        bodyReadException = e;
+                    }
+                }
+
+                // Log the known status even when reading the diagnostic body fails.
+                // Do not log request headers or query parameters, which may contain secrets or user searches.
+                String safeBody = responseBody.trim();
+                Logging.e("ApiHandler", "HTTP " + statusCode + " from "
+                        + requestUrl.getAuthority() + requestUrl.getPath()
+                        + (safeBody.isEmpty() ? "" : "; response: " + safeBody));
+                if (bodyReadException instanceof InterruptedIOException) {
+                    Logging.d("ApiHandler", "The connection has been interrupted, or has been canceled.", bodyReadException);
+                } else if (bodyReadException != null) {
+                    Logging.w("ApiHandler", "Could not read the HTTP error response body.", bodyReadException);
+                }
+
+                if (statusCode == 429 || (statusCode >= 500 && statusCode < 600)) {
+                    throw new HttpServiceException(statusCode, requestUrl.getAuthority() + requestUrl.getPath());
+                }
+                return null;
+            }
+
+            if (responseStream == null) {
+                Logging.w("ApiHandler", "HTTP " + statusCode + " returned an empty response stream from "
+                        + requestUrl.getAuthority() + requestUrl.getPath());
+                return null;
+            }
+
+            try (InputStream inputStream = new BufferedInputStream(responseStream)) {
+                return Tools.read(inputStream);
+            }
+        } catch (HttpServiceException e) {
+            throw e;
+        } catch (InterruptedIOException e) {
+            Logging.d("ApiHandler", "The connection has been interrupted, or has been canceled.", e);
             return null;
         } catch (Exception e) {
-            Logging.e("ApiHandler", Tools.printToString(e));
+            Logging.e("ApiHandler", "Request failed for " + safeUrl(url), e);
+            throw new RuntimeException(e);
+        } finally {
             if (conn != null) {
                 conn.disconnect();
             }
-            throw new RuntimeException(e);
+        }
+    }
+
+    public static final class HttpServiceException extends RuntimeException {
+        private final int statusCode;
+
+        public HttpServiceException(int statusCode, String endpoint) {
+            super("HTTP " + statusCode + " from " + endpoint);
+            this.statusCode = statusCode;
+        }
+
+        public int getStatusCode() {
+            return statusCode;
+        }
+    }
+
+    private static String safeUrl(String url) {
+        try {
+            URL parsedUrl = new URL(url);
+            return parsedUrl.getProtocol() + "://" + parsedUrl.getAuthority() + parsedUrl.getPath();
+        } catch (Exception ignored) {
+            return "<invalid URL>";
         }
     }
 

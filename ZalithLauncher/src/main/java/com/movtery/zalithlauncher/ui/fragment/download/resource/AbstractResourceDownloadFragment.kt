@@ -369,16 +369,30 @@ abstract class AbstractResourceDownloadFragment(
                 }
             }.getOrElse { e ->
                 TaskExecutors.runInUIThread {
+                    if (myFuture.isCancelled) return@runInUIThread
                     mInfoAdapter.setItems(MOD_ITEMS_EMPTY)
                     Logging.e("SearchTask", Tools.printToString(e))
                     if (e is PlatformNotSupportedException) {
                         onSearchError(ERROR_PLATFORM_NOT_SUPPORTED)
+                    } else if (hasHttpServiceFailure(e)) {
+                        onSearchError(ERROR_INTERNAL)
                     } else {
                         onSearchError(ERROR_NO_RESULTS)
                     }
                 }
             }
         }
+    }
+
+    private fun hasHttpServiceFailure(error: Throwable): Boolean {
+        var cause: Throwable? = error
+        while (cause != null) {
+            if (cause is net.kdt.pojavlaunch.modloaders.modpacks.api.ApiHandler.HttpServiceException) {
+                return true
+            }
+            cause = cause.cause
+        }
+        return false
     }
 
     companion object {
