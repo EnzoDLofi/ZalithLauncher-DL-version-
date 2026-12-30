@@ -11,7 +11,9 @@ import net.kdt.pojavlaunch.Tools;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.InterruptedIOException;
+import java.io.Reader;
 import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.net.HttpURLConnection;
@@ -75,20 +77,38 @@ public class ApiHandler {
             if (statusCode < HttpURLConnection.HTTP_OK
                     || statusCode >= HttpURLConnection.HTTP_MULT_CHOICE) {
                 String responseBody = "";
+                IOException bodyReadException = null;
                 if (responseStream != null) {
-                    try (InputStream inputStream = new BufferedInputStream(responseStream)) {
-                        responseBody = Tools.read(inputStream);
+                    try (Reader reader = new InputStreamReader(responseStream, StandardCharsets.UTF_8)) {
+                        char[] buffer = new char[1000];
+                        int totalRead = 0;
+                        int count;
+                        while (totalRead < buffer.length
+                                && (count = reader.read(buffer, totalRead, buffer.length - totalRead)) != -1) {
+                            totalRead += count;
+                        }
+                        responseBody = new String(buffer, 0, totalRead);
+                    } catch (IOException e) {
+                        bodyReadException = e;
                     }
                 }
 
+                // Log the known status even when reading the diagnostic body fails.
                 // Do not log request headers or query parameters, which may contain secrets or user searches.
-                String safeBody = responseBody == null ? "" : responseBody.trim();
-                if (safeBody.length() > 1000) {
-                    safeBody = safeBody.substring(0, 1000);
-                }
+                String safeBody = responseBody.trim();
                 Logging.e("ApiHandler", "HTTP " + statusCode + " from "
                         + requestUrl.getAuthority() + requestUrl.getPath()
                         + (safeBody.isEmpty() ? "" : "; response: " + safeBody));
+                if (bodyReadException instanceof InterruptedIOException) {
+                    Logging.d("ApiHandler", "The connection has been interrupted, or has been canceled.", bodyReadException);
+                } else if (bodyReadException != null) {
+                    Logging.w("ApiHandler", "Could not read the HTTP error response body.", bodyReadException);
+                }
+
+                if (statusCode == 429 || statusCode >= 500) {
+                    throw new IOException("HTTP " + statusCode + " from "
+                            + requestUrl.getAuthority() + requestUrl.getPath());
+                }
                 return null;
             }
 
