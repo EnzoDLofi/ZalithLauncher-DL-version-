@@ -63,100 +63,98 @@ class VersionInfoUtils {
         }
 
         private fun detectMinecraftAndLoader(versionJson: JsonObject): Pair<String, VersionInfo.LoaderInfo?> {
-            val mcVersion = extractMinecraftVersion(versionJson).also {
-                Logging.i("VersionInfoUtils", "Detected Minecraft version: $it")
-            }
-            val loaderInfo = detectModLoader(versionJson)?.also {
-                Logging.i("VersionInfoUtils", "Detected ModLoader: $it")
-            }
-            return mcVersion to loaderInfo
-        }
+            var mcVersion: String? = null
 
-        private fun extractMinecraftVersion(json: JsonObject): String {
-            //尝试识别HMCL版本
-            if (json.has("patches") && json.get("patches").isJsonArray) {
-                val patches = json.getAsJsonArray("patches")
+            // HMCL versions take precedence over the libraries list.
+            if (versionJson.has("patches") && versionJson.get("patches").isJsonArray) {
+                val patches = versionJson.getAsJsonArray("patches")
                 if (patches.size() > 0) {
                     val minecraft = patches[0].asJsonObject
                     if (minecraft.has("version")) {
-                        return minecraft.get("version").asString
+                        mcVersion = minecraft.get("version").asString
                     }
                 }
             }
 
-            //从minecraft库中获取
-            json.getAsJsonArray("libraries")?.forEach { lib ->
-                val (group, artifact, version) = lib.asJsonObject["name"].asString.split(":").let {
-                    Triple(it[0], it[1], it.getOrNull(2) ?: "")
-                }
-                if (group == "net.minecraft" && (artifact == "client" || artifact == "server")) {
-                    return version
-                }
-            }
+            var loaderInfo: VersionInfo.LoaderInfo? = null
+            val libraries = versionJson.getAsJsonArray("libraries")
+            if (libraries != null) {
+                // Both values can be discovered in one pass instead of parsing every library twice.
+                for (libElement in libraries) {
+                    val parts = libElement.asJsonObject.get("name").asString.split(":")
+                    val group = parts[0]
+                    val artifact = parts[1]
+                    val version = parts.getOrNull(2) ?: ""
 
-            val id = json["id"].asString
-            return if (json.has("inheritsFrom")) json["inheritsFrom"].asString
-            //尝试从ID中解析MC版本
-            else LOADER_DETECTORS.firstNotNullOfOrNull { it(id) } ?: id
-        }
+                    if (mcVersion == null &&
+                        group == "net.minecraft" &&
+                        (artifact == "client" || artifact == "server")
+                    ) {
+                        mcVersion = version
+                    }
 
-        /**
-         * 通过库判断ModLoader信息：ModLoader名称、版本
-         * @param versionJson 版本json对象
-         */
-        private fun detectModLoader(versionJson: JsonObject): VersionInfo.LoaderInfo? {
-            versionJson.getAsJsonArray("libraries")?.forEach { libElement ->
-                val lib = libElement.asJsonObject
-                val (group, artifact, version) = lib.get("name").asString.split(":").let {
-                    Triple(it[0], it[1], it.getOrNull(2) ?: "")
-                }
+                    if (loaderInfo == null) {
+                        loaderInfo = when {
+                            // Fabric
+                            group == "net.fabricmc" && artifact == "fabric-loader" ->
+                                VersionInfo.LoaderInfo("Fabric", version)
 
-                when {
-                    //Fabric
-                    group == "net.fabricmc" && artifact == "fabric-loader" ->
-                        return VersionInfo.LoaderInfo("Fabric", version)
-
-                    //Forge
-                    group == "net.minecraftforge" && (artifact == "forge" || artifact == "fmlloader") -> {
-                        val forgeVersion = when {
-                            //新版：1.21.4-54.0.26                 -> 54.0.26
-                            version.count { it == '-' } == 1 -> version.substringAfterLast('-')
-                            //旧版：1.7.10-10.13.4.1614-1.7.10     -> 10.13.4.1614
-                            version.count { it == '-' } >= 2 -> version.split("-").let { parts ->
-                                when {
-                                    parts.size >= 3 && parts[0] == parts.last() -> parts[1]
+                            // Forge
+                            group == "net.minecraftforge" && (artifact == "forge" || artifact == "fmlloader") -> {
+                                val forgeVersion = when {
+                                    // New format: 1.21.4-54.0.26 -> 54.0.26
+                                    version.count { it == '-' } == 1 -> version.substringAfterLast('-')
+                                    // Old format: 1.7.10-10.13.4.1614-1.7.10 -> 10.13.4.1614
+                                    version.count { it == '-' } >= 2 -> version.split("-").let { versionParts ->
+                                        when {
+                                            versionParts.size >= 3 && versionParts[0] == versionParts.last() -> versionParts[1]
+                                            else -> version
+                                        }
+                                    }
                                     else -> version
                                 }
+                                VersionInfo.LoaderInfo("Forge", forgeVersion)
                             }
-                            else -> version
+
+                            // NeoForge
+                            group == "net.neoforged.fancymodloader" && artifact == "loader" -> {
+                                val neoVersion = versionJson.getAsJsonObject("arguments")
+                                    ?.getAsJsonArray("game")
+                                    ?.findNeoForgeVersion()
+                                    ?: version
+                                VersionInfo.LoaderInfo("NeoForge", neoVersion)
+                            }
+
+                            // OptiFine
+                            (group == "optifine" || group == "net.optifine") && artifact == "OptiFine" ->
+                                VersionInfo.LoaderInfo("OptiFine", version)
+
+                            // Quilt
+                            group == "org.quiltmc" && artifact == "quilt-loader" ->
+                                VersionInfo.LoaderInfo("Quilt", version)
+
+                            // LiteLoader
+                            group == "com.mumfrey" && artifact == "liteloader" ->
+                                VersionInfo.LoaderInfo("LiteLoader", version)
+
+                            else -> null
                         }
-                        return VersionInfo.LoaderInfo("Forge", forgeVersion)
                     }
 
-                    //NeoForge
-                    group == "net.neoforged.fancymodloader" && artifact == "loader" -> {
-                        val neoVersion = versionJson.getAsJsonObject("arguments")
-                            ?.getAsJsonArray("game")
-                            ?.findNeoForgeVersion()
-                            ?: version
-                        return VersionInfo.LoaderInfo("NeoForge", neoVersion)
-                    }
-
-                    //OptiFine
-                    (group == "optifine" || group == "net.optifine") && artifact == "OptiFine" ->
-                        return VersionInfo.LoaderInfo("OptiFine", version)
-
-                    //Quilt
-                    group == "org.quiltmc" && artifact == "quilt-loader" ->
-                        return VersionInfo.LoaderInfo("Quilt", version)
-
-                    //LiteLoader
-                    group == "com.mumfrey" && artifact == "liteloader" ->
-                        return VersionInfo.LoaderInfo("LiteLoader", version)
+                    if (mcVersion != null && loaderInfo != null) break
                 }
             }
 
-            return null
+            val detectedVersion = mcVersion ?: run {
+                val id = versionJson["id"].asString
+                if (versionJson.has("inheritsFrom")) versionJson["inheritsFrom"].asString
+                // Try to parse the Minecraft version from the ID.
+                else LOADER_DETECTORS.firstNotNullOfOrNull { it(id) } ?: id
+            }
+
+            Logging.i("VersionInfoUtils", "Detected Minecraft version: $detectedVersion")
+            loaderInfo?.let { Logging.i("VersionInfoUtils", "Detected ModLoader: $it") }
+            return detectedVersion to loaderInfo
         }
 
         /**
