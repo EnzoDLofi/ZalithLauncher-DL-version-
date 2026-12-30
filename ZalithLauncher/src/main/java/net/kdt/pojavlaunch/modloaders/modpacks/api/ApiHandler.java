@@ -106,8 +106,7 @@ public class ApiHandler {
                 }
 
                 if (statusCode == 429 || (statusCode >= 500 && statusCode < 600)) {
-                    throw new IOException("HTTP " + statusCode + " from "
-                            + requestUrl.getAuthority() + requestUrl.getPath());
+                    throw new HttpServiceException(statusCode, requestUrl.getAuthority() + requestUrl.getPath());
                 }
                 return null;
             }
@@ -121,6 +120,8 @@ public class ApiHandler {
             try (InputStream inputStream = new BufferedInputStream(responseStream)) {
                 return Tools.read(inputStream);
             }
+        } catch (HttpServiceException e) {
+            throw e;
         } catch (InterruptedIOException e) {
             Logging.d("ApiHandler", "The connection has been interrupted, or has been canceled.", e);
             return null;
@@ -131,6 +132,19 @@ public class ApiHandler {
             if (conn != null) {
                 conn.disconnect();
             }
+        }
+    }
+
+    public static final class HttpServiceException extends RuntimeException {
+        private final int statusCode;
+
+        public HttpServiceException(int statusCode, String endpoint) {
+            super("HTTP " + statusCode + " from " + endpoint);
+            this.statusCode = statusCode;
+        }
+
+        public int getStatusCode() {
+            return statusCode;
         }
     }
 
