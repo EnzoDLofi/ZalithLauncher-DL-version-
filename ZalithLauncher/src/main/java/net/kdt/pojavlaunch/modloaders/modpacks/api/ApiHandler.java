@@ -9,7 +9,6 @@ import com.movtery.zalithlauncher.utils.path.UrlManager;
 import net.kdt.pojavlaunch.Tools;
 
 import java.io.BufferedInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
@@ -59,29 +58,68 @@ public class ApiHandler {
     }
 
     public static String getRaw(Map<String, String> headers, String url) {
-        Logging.d("ApiHandler", url);
         HttpURLConnection conn = null;
         try {
-            conn = UrlManager.createHttpConnection(new URL(url));
-            addHeaders(conn, headers);
-            InputStream inputStream = new BufferedInputStream(conn.getInputStream());
-            String data = Tools.read(inputStream);
+            URL requestUrl = new URL(url);
+            Logging.d("ApiHandler", requestUrl.getProtocol() + "://" + requestUrl.getAuthority() + requestUrl.getPath());
 
-            inputStream.close();
-            conn.disconnect();
-            return data;
-        } catch (FileNotFoundException e) {
-            Logging.d("ApiHandler", "File Not Found! " + Tools.printToString(e));
-            return null;
-        } catch(InterruptedIOException e) {
-            Logging.d("ApiHandler", "The connection has been interrupted, or has been canceled.\n" + Tools.printToString(e));
+            conn = UrlManager.createHttpConnection(requestUrl);
+            addHeaders(conn, headers);
+
+            int statusCode = conn.getResponseCode();
+            InputStream responseStream = statusCode >= HttpURLConnection.HTTP_OK
+                    && statusCode < HttpURLConnection.HTTP_MULT_CHOICE
+                    ? conn.getInputStream()
+                    : conn.getErrorStream();
+
+            if (statusCode < HttpURLConnection.HTTP_OK
+                    || statusCode >= HttpURLConnection.HTTP_MULT_CHOICE) {
+                String responseBody = "";
+                if (responseStream != null) {
+                    try (InputStream inputStream = new BufferedInputStream(responseStream)) {
+                        responseBody = Tools.read(inputStream);
+                    }
+                }
+
+                // Do not log request headers or query parameters, which may contain secrets or user searches.
+                String safeBody = responseBody == null ? "" : responseBody.trim();
+                if (safeBody.length() > 1000) {
+                    safeBody = safeBody.substring(0, 1000);
+                }
+                Logging.e("ApiHandler", "HTTP " + statusCode + " from "
+                        + requestUrl.getAuthority() + requestUrl.getPath()
+                        + (safeBody.isEmpty() ? "" : "; response: " + safeBody));
+                return null;
+            }
+
+            if (responseStream == null) {
+                Logging.w("ApiHandler", "HTTP " + statusCode + " returned an empty response stream from "
+                        + requestUrl.getAuthority() + requestUrl.getPath());
+                return null;
+            }
+
+            try (InputStream inputStream = new BufferedInputStream(responseStream)) {
+                return Tools.read(inputStream);
+            }
+        } catch (InterruptedIOException e) {
+            Logging.d("ApiHandler", "The connection has been interrupted, or has been canceled.", e);
             return null;
         } catch (Exception e) {
-            Logging.e("ApiHandler", Tools.printToString(e));
+            Logging.e("ApiHandler", "Request failed for " + safeUrl(url), e);
+            throw new RuntimeException(e);
+        } finally {
             if (conn != null) {
                 conn.disconnect();
             }
-            throw new RuntimeException(e);
+        }
+    }
+
+    private static String safeUrl(String url) {
+        try {
+            URL parsedUrl = new URL(url);
+            return parsedUrl.getProtocol() + "://" + parsedUrl.getAuthority() + parsedUrl.getPath();
+        } catch (Exception ignored) {
+            return "<invalid URL>";
         }
     }
 
