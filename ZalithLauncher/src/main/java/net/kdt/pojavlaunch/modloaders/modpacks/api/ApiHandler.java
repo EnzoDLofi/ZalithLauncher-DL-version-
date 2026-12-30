@@ -105,7 +105,7 @@ public class ApiHandler {
                     Logging.w("ApiHandler", "Could not read the HTTP error response body.", bodyReadException);
                 }
 
-                if (statusCode == 429 || statusCode >= 500) {
+                if (statusCode == 429 || (statusCode >= 500 && statusCode < 600)) {
                     throw new IOException("HTTP " + statusCode + " from "
                             + requestUrl.getAuthority() + requestUrl.getPath());
                 }
