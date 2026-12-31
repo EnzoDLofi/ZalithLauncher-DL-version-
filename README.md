@@ -1,4 +1,4 @@
-- Zalith Launcher is a Minecraft launcher based on [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher) that runs [Minecraft: Java Edition](https://www.minecraft.net/) on Android devices.
+- Zalith LauncherDL is a Minecraft launcher based on Zalith Launcher,  which is based on  [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher) that runs [Minecraft: Java Edition](https://www.minecraft.net/) on Android devices.
 - This fork is made to improve the performance and fix whatever bugs I found on the way, this is for me to use.
 
 > [!WARNING]
