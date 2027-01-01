@@ -23,6 +23,7 @@ class Version(
     private val versionConfig: VersionConfig,
     private val isValid: Boolean
 ) :Parcelable {
+    private val versionName = File(versionPath).name
     /**
      * 控制是否将当前账号视为离线账号启动游戏
      */
@@ -46,7 +47,7 @@ class Version(
     /**
      * @return 获取版本名称
      */
-    fun getVersionName(): String = getVersionPath().name
+    fun getVersionName(): String = versionName
 
     /**
      * @return 获取版本隔离配置
