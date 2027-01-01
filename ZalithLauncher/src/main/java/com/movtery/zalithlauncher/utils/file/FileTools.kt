@@ -25,6 +25,7 @@ import java.util.zip.ZipOutputStream
 class FileTools {
     companion object {
         const val INVALID_CHARACTERS_REGEX = "[\\\\/:*?\"<>|\\t\\n]"
+        private val INVALID_CHARACTERS_PATTERN = INVALID_CHARACTERS_REGEX.toRegex()
 
         @JvmStatic
         fun mkdir(dir: File): Boolean {
@@ -53,7 +54,7 @@ class FileTools {
 
         @JvmStatic
         fun ensureValidFilename(str: String): String =
-            str.trim().replace(INVALID_CHARACTERS_REGEX.toRegex(), "-").run {
+            str.trim().replace(INVALID_CHARACTERS_PATTERN, "-").run {
                 if (length > 255) substring(0, 255)
                 else this
             }
@@ -61,9 +62,7 @@ class FileTools {
         @Throws(InvalidFilenameException::class)
         @JvmStatic
         fun checkFilenameValidity(str: String) {
-            val illegalCharsRegex = INVALID_CHARACTERS_REGEX.toRegex()
-
-            val illegalChars = illegalCharsRegex.findAll(str)
+            val illegalChars = INVALID_CHARACTERS_PATTERN.findAll(str)
                 .map { it.value }
                 .distinct()
                 .joinToString("")
