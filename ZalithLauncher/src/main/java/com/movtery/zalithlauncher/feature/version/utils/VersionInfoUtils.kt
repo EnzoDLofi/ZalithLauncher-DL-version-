@@ -81,10 +81,21 @@ class VersionInfoUtils {
             if (libraries != null) {
                 // Both values can be discovered in one pass instead of parsing every library twice.
                 for (libElement in libraries) {
-                    val parts = libElement.asJsonObject.get("name").asString.split(":")
-                    val group = parts[0]
-                    val artifact = parts[1]
-                    val version = parts.getOrNull(2) ?: ""
+                    val name = libElement.asJsonObject.get("name").asString
+                    val firstSeparator = name.indexOf(':')
+                    val secondSeparator = name.indexOf(':', firstSeparator + 1)
+                    val thirdSeparator = if (secondSeparator >= 0) name.indexOf(':', secondSeparator + 1) else -1
+                    val group = name.substring(0, firstSeparator)
+                    val artifact = name.substring(
+                        firstSeparator + 1,
+                        if (secondSeparator >= 0) secondSeparator else name.length
+                    )
+                    val version = if (secondSeparator >= 0) {
+                        name.substring(
+                            secondSeparator + 1,
+                            if (thirdSeparator >= 0) thirdSeparator else name.length
+                        )
+                    } else ""
 
                     if (mcVersion == null &&
                         group == "net.minecraft" &&
@@ -101,14 +112,19 @@ class VersionInfoUtils {
 
                             // Forge
                             group == "net.minecraftforge" && (artifact == "forge" || artifact == "fmlloader") -> {
+                                val firstHyphen = version.indexOf('-')
+                                val lastHyphen = version.lastIndexOf('-')
                                 val forgeVersion = when {
                                     // New format: 1.21.4-54.0.26 -> 54.0.26
-                                    version.count { it == '-' } == 1 -> version.substringAfterLast('-')
+                                    firstHyphen >= 0 && firstHyphen == lastHyphen ->
+                                        version.substring(firstHyphen + 1)
                                     // Old format: 1.7.10-10.13.4.1614-1.7.10 -> 10.13.4.1614
-                                    version.count { it == '-' } >= 2 -> version.split("-").let { versionParts ->
-                                        when {
-                                            versionParts.size >= 3 && versionParts[0] == versionParts.last() -> versionParts[1]
-                                            else -> version
+                                    firstHyphen >= 0 && firstHyphen != lastHyphen -> {
+                                        val secondHyphen = version.indexOf('-', firstHyphen + 1)
+                                        if (version.substring(0, firstHyphen) == version.substring(lastHyphen + 1)) {
+                                            version.substring(firstHyphen + 1, secondHyphen)
+                                        } else {
+                                            version
                                         }
                                     }
                                     else -> version
