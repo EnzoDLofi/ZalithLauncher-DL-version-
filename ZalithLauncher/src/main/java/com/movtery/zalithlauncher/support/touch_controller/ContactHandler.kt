@@ -29,7 +29,9 @@ object ContactHandler {
             MotionEvent.ACTION_MOVE -> {
                 for (i in 0 until event.pointerCount) {
                     val pointerId = pointerIdMap.get(event.getPointerId(i))
-                    client.addPointer(pointerId, event.getOffset(i, view))
+                    if (pointerId != 0) {
+                        client.addPointer(pointerId, event.getOffset(i, view))
+                    }
                 }
             }
 
