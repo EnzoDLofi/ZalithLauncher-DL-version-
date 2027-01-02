@@ -26,6 +26,7 @@ object Logging {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val coroutineScope = CoroutineScope(Dispatchers.IO.limitedParallelism(1) + SupervisorJob())
     private val loggerMutex = Mutex()
+    private val timeFormatter = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
     @Volatile
     private var isLauncherInfoWritten = false
@@ -63,7 +64,7 @@ object Logging {
     private fun writeToFile(log: String, tag: Tag, mark: String) {
         coroutineScope.launch {
             val date = Date(System.currentTimeMillis())
-            val timeString = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(date)
+            val timeString = timeFormatter.format(date)
             val logString = "[$timeString] (${tag.name}) <$mark> $log"
 
             appendToFile(logString)
