@@ -62,7 +62,7 @@ class CleanUpCache {
         private fun getList(vararg filesArray: Array<File>): MutableList<File> {
             val filesList: MutableList<File> = ArrayList()
             for (fileArray in filesArray) {
-                filesList.addAll(listOf(*fileArray))
+                filesList.addAll(fileArray)
             }
 
             return filesList
