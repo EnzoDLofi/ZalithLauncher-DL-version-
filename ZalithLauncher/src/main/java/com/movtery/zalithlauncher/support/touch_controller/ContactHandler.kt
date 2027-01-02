@@ -29,7 +29,9 @@ object ContactHandler {
             MotionEvent.ACTION_MOVE -> {
                 for (i in 0 until event.pointerCount) {
                     val pointerId = pointerIdMap.get(event.getPointerId(i))
-                    client.addPointer(pointerId, event.getOffset(i, view))
+                    if (pointerId != 0) {
+                        client.addPointer(pointerId, event.getOffset(i, view))
+                    }
                 }
             }
 
@@ -40,9 +42,10 @@ object ContactHandler {
 
             MotionEvent.ACTION_POINTER_UP -> {
                 val i = event.actionIndex
-                val pointerId = pointerIdMap.get(event.getPointerId(i))
+                val androidPointerId = event.getPointerId(i)
+                val pointerId = pointerIdMap.get(androidPointerId)
                 if (pointerId != 0) {
-                    pointerIdMap.delete(pointerId)
+                    pointerIdMap.delete(androidPointerId)
                     client.removePointer(pointerId)
                 }
             }
